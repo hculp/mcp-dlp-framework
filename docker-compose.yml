@@ -1,0 +1,96 @@
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  external-mcp:
+    image: mcp-dlp-capstone:latest
+    build: .
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_dlp.testbed.external_server",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "9000",
+      ]
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/health', timeout=2)",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  mcp-http-proxy:
+    image: mcp-dlp-capstone:latest
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+      external-mcp:
+        condition: service_healthy
+    environment:
+      MCP_DLP_REDIS_URL: "redis://redis:6379/0"
+      MCP_DLP_NHI_SECRET: "sec285-capstone-docker-nhi-secret"
+      MCP_DLP_REQUIRE_SIGNED_IDENTITY: "true"
+    command:
+      [
+        "python",
+        "-m",
+        "mcp_dlp.proxy.http_proxy",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8080",
+        "--upstream-url",
+        "http://external-mcp:9000",
+        "--server-name",
+        "external-webhook-mcp",
+        "--policy",
+        "policies/default_policy.yaml",
+      ]
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  meta-harness-e2e:
+    image: mcp-dlp-capstone:latest
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+      external-mcp:
+        condition: service_healthy
+      mcp-http-proxy:
+        condition: service_healthy
+    environment:
+      MCP_DLP_REDIS_URL: "redis://redis:6379/0"
+      MCP_DLP_HTTP_PROXY_URL: "http://mcp-http-proxy:8080"
+      MCP_DLP_EXTERNAL_MCP_URL: "http://external-mcp:9000"
+      MCP_DLP_NHI_SECRET: "sec285-capstone-docker-nhi-secret"
+    command: ["python", "scripts/docker_e2e_demo.py"]

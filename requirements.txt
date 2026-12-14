@@ -1,0 +1,10 @@
+# Optional runtime backends for Docker / production mode.
+# Core prototype & test suite run with Python 3.11+ standard library only.
+pyyaml>=6.0
+redis>=5.0
+fastapi>=0.115
+uvicorn>=0.30
+httpx>=0.27
+# Uncomment to enable Microsoft Presidio NER-based PII detection:
+# presidio-analyzer>=2.2
+pytest>=9.0.3

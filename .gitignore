@@ -1,0 +1,48 @@
+# Python / virtual environments / test caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+
+# Local research docs, compiled deliverables & Office temp locks
+docs/
+*.docx
+*.pptx
+*.pdf
+~$*.docx
+~$*.pptx
+~$*.xlsx
+~$*.tmp
+
+# Internal agent skills, IDE & OS metadata
+.agents/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs, temporary files & local secrets
+*.log
+*.tmp
+*.bak
+*.swp
+.env
+.env.*
+!.env.example
+*.pem
+*.key

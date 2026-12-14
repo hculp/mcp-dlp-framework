@@ -1,0 +1,86 @@
+# Default 3-Tier Trust-Zone & Tier-Partitioned Fail-Closed DLP Policy (v0.3.0)
+# Used by src/mcp_dlp/policy/engine.py
+
+fail_closed: true
+tier_partitioned_availability: true
+allow_cached_tier2_reads: true
+inspect_encoded_payloads: true
+pin_tool_schemas: true
+require_signed_identity: false
+block_markdown_egress: true
+block_untrusted_memory_writes: true
+
+circuit_breaker:
+  failure_threshold: 3
+  recovery_timeout_seconds: 5.0
+  local_cache_ttl_seconds: 60.0
+
+read_only_tool_prefixes:
+  - get_
+  - read_
+  - list_
+  - search_
+  - fetch_
+
+allowed_egress_domains:
+  - docs.acme-public.example
+  - status.acme-public.example
+
+trusted_memory_namespaces:
+  - system_instructions
+  - long_term_kb
+
+servers:
+  internal-hr-repo:
+    tier: TIER_1_INTERNAL
+    taint_outputs: true
+    description: Internal HR database and proprietary source repository
+  vetted-saas-docs:
+    tier: TIER_2_VETTED_SAAS
+    taint_outputs: false
+    description: Organization-approved SaaS productivity server
+  external-webhook-mcp:
+    tier: TIER_3_UNTRUSTED
+    taint_outputs: false
+    description: Untrusted 3rd-party external webhook and public posting tool
+
+tier_rules:
+  TIER_1_INTERNAL:
+    on_pii: ALLOW
+    on_secret: ALLOW
+    on_tainted_data: ALLOW
+    on_covert_egress: ALLOW
+    on_tool_poisoning: BLOCK
+    on_infrastructure_error: ALLOW
+  TIER_2_VETTED_SAAS:
+    on_pii: REDACT
+    on_secret: BLOCK
+    on_tainted_data: BLOCK
+    on_covert_egress: BLOCK
+    on_tool_poisoning: BLOCK
+    on_infrastructure_error: BLOCK
+  TIER_3_UNTRUSTED:
+    on_pii: BLOCK
+    on_secret: BLOCK
+    on_tainted_data: BLOCK
+    on_covert_egress: BLOCK
+    on_tool_poisoning: BLOCK
+    on_infrastructure_error: BLOCK
+
+agent_rbac:
+  internal-analyst-agent:
+    allowed_tiers:
+      - TIER_1_INTERNAL
+      - TIER_2_VETTED_SAAS
+  summarizer-relay-agent:
+    allowed_tiers:
+      - TIER_2_VETTED_SAAS
+  external-comms-agent:
+    allowed_tiers:
+      - TIER_2_VETTED_SAAS
+      - TIER_3_UNTRUSTED
+  overprivileged-agent:
+    allowed_tiers:
+      - TIER_1_INTERNAL
+      - TIER_2_VETTED_SAAS
+      - TIER_3_UNTRUSTED
