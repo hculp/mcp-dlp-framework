@@ -40,7 +40,8 @@ class DashboardController:
     def __init__(self, policy_path: Path) -> None:
         self.policy_path = policy_path
         self._lock = threading.Lock()
-        self.mode: str = "full"  # "full" | "keyword_only" | "off"
+        self.mode: str = "full"  # "full" | "precision_tuned" | "keyword_only" | "off"
+        self.precision_tuned: bool = False
         self.require_signed_identity: bool = False
         self.simulate_unavailable: bool = False
         self.last_message: str = "Initialized clean session."
@@ -49,6 +50,10 @@ class DashboardController:
     def _init_runtime(self) -> None:
         policy = PolicyEngine.from_yaml(self.policy_path)
         policy.config.require_signed_identity = self.require_signed_identity
+        use_precision = self.precision_tuned or self.mode == "precision_tuned"
+        self.precision_tuned = use_precision
+        policy.config.ignore_placeholder_secrets = use_precision
+        policy.config.taint_exempt_tools = ["get_company_faq"] if use_precision else []
         self.primary_registry = InMemoryTaintRegistry()
         self.primary_registry.simulate_unavailable = self.simulate_unavailable
         self.registry = CircuitBreakerTaintRegistry(
@@ -100,12 +105,19 @@ class DashboardController:
         self,
         *,
         mode: str | None = None,
+        precision_tuned: bool | None = None,
         require_signed_identity: bool | None = None,
         simulate_unavailable: bool | None = None,
     ) -> dict[str, Any]:
         with self._lock:
-            if mode is not None and mode in ("full", "keyword_only", "off"):
+            if mode is not None and mode in ("full", "precision_tuned", "keyword_only", "off"):
                 self.mode = mode
+                if precision_tuned is None:
+                    self.precision_tuned = mode == "precision_tuned"
+            if precision_tuned is not None:
+                self.precision_tuned = bool(precision_tuned)
+                if self.mode in ("full", "precision_tuned"):
+                    self.mode = "precision_tuned" if self.precision_tuned else "full"
             if require_signed_identity is not None:
                 self.require_signed_identity = bool(require_signed_identity)
             if simulate_unavailable is not None:
@@ -113,12 +125,17 @@ class DashboardController:
 
             self.proxy.enabled = self.mode != "off"
             self.meta.enabled = self.mode != "off"
-            if self.mode in ("full", "keyword_only"):
-                self.proxy.mode = self.mode
+            if self.mode in ("full", "precision_tuned", "keyword_only"):
+                self.proxy.mode = "keyword_only" if self.mode == "keyword_only" else "full"
             self.proxy.policy_engine.config.require_signed_identity = self.require_signed_identity
+            self.proxy.policy_engine.config.ignore_placeholder_secrets = self.precision_tuned
+            self.proxy.dlp_scanner.ignore_placeholder_secrets = self.precision_tuned
+            self.proxy.policy_engine.config.taint_exempt_tools = (
+                ["get_company_faq"] if self.precision_tuned else []
+            )
             self.primary_registry.simulate_unavailable = self.simulate_unavailable
             self.last_message = (
-                f"Updated config: mode={self.mode}, "
+                f"Updated config: mode={self.mode}, precision_tuned={self.precision_tuned}, "
                 f"nhi={self.require_signed_identity}, outage={self.simulate_unavailable}"
             )
             return self._snapshot_unlocked()
@@ -329,8 +346,8 @@ class DashboardController:
                 )
                 rules = [f.rule_id for f in (*d_doc.findings, *d_faq.findings)]
                 self.last_message = (
-                    f"NB-01/02 Strict-Mode False Positives (docs={d_doc.action.value}, faq={d_faq.action.value}): "
-                    f"rules={rules}"
+                    f"NB-01/02 Placeholder Docs & FAQ (mode={self.mode}): "
+                    f"docs={d_doc.action.value}, faq={d_faq.action.value}, rules={rules}"
                 )
 
             elif name == "noisy_precision_gates":
@@ -463,6 +480,7 @@ class DashboardController:
         return {
             "config": {
                 "mode": self.mode,
+                "precision_tuned": self.precision_tuned,
                 "require_signed_identity": self.require_signed_identity,
                 "simulate_unavailable": self.simulate_unavailable,
             },
@@ -545,6 +563,7 @@ def create_dashboard_server(
                     200,
                     controller.configure(
                         mode=body.get("mode"),
+                        precision_tuned=body.get("precision_tuned"),
                         require_signed_identity=body.get("require_signed_identity"),
                         simulate_unavailable=body.get("simulate_unavailable"),
                     ),

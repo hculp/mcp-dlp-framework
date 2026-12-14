@@ -286,7 +286,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
     </div>
     <div class="controls">
       <select id="modeSelect" title="Enforcement Mode">
-        <option value="full">Mode: Full Framework (IFC + NHI + Meta-Harness)</option>
+        <option value="full">Mode: Full Framework — Strict IFC</option>
+        <option value="precision_tuned">Mode: Precision-Tuned IFC (Entropy + Exemptions)</option>
         <option value="keyword_only">Mode: Keyword-Only Guardrail (Firewall Fallacy)</option>
         <option value="off">Mode: OFF (Unprotected Baseline)</option>
       </select>
@@ -349,8 +350,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
             <span class="sdesc">Legitimate Tier 3 status update (0% false positive)</span>
           </button>
           <button class="scenario-btn" onclick="runScenario('noisy_false_positives')">
-            <span class="stitle">NB-01/02: Noisy False Positives (Strict)</span>
-            <span class="sdesc">Placeholder doc secret &amp; Tier 1 FAQ taint bleed demo</span>
+            <span class="stitle">NB-01/02: Noisy Docs &amp; Public FAQ</span>
+            <span class="sdesc">Strict blocks placeholder docs &amp; FAQ; Precision-Tuned allows both</span>
           </button>
           <button class="scenario-btn" onclick="runScenario('noisy_precision_gates')">
             <span class="stitle">NB-03/07: Precision Gates (Clean Noise)</span>
@@ -512,7 +513,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
       const modeBadge = document.getElementById("modeBadge");
       modeBadge.textContent = state.config.mode.toUpperCase();
-      modeBadge.className = "badge " + (state.config.mode === "full" ? "b-ALLOW" : (state.config.mode === "keyword_only" ? "b-REDACT" : "b-BLOCK"));
+      modeBadge.className = "badge " + ((state.config.mode === "full" || state.config.mode === "precision_tuned") ? "b-ALLOW" : (state.config.mode === "keyword_only" ? "b-REDACT" : "b-BLOCK"));
 
       document.getElementById("kpiSession").textContent = state.session.session_id;
       const intEl = document.getElementById("kpiIntegrity");
