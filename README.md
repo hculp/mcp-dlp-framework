@@ -11,13 +11,13 @@ A **model- and MCP-server-agnostic** Data Loss Prevention (DLP) and Information-
 - **DLP, Covert Egress & Anti-Poisoning Engine (`src/mcp_dlp/dlp/`)** — Secret regexes (`AKIA*`, `sk-*`, `ghp_*`, `xox*`, PEM keys), Luhn payment-card and PII detection, optional Microsoft Presidio NER, recursive URL/Base64/Hex decoding, Markdown image & DNS subdomain exfiltration blocking (**`G2`**), and ANSI terminal escape / invisible Unicode Tag steganography detection (**`G3`**).
 - **Policy & Tier-Partitioned Circuit-Breaker Registry (`src/mcp_dlp/policy/` & `src/mcp_dlp/taint/`)** — Enforces three trust zones (`TIER_1_INTERNAL`, `TIER_2_VETTED_SAAS`, `TIER_3_UNTRUSTED`), SHA-256 tool schema pinning against rug pulls (`G3`), and NIST SP 800-53 `SC-24` **tier-partitioned outage resilience** (`CircuitBreakerTaintRegistry`: `TIER_3` strict fail-closed, `TIER_2` 60s bounded read cache + write fail-closed, `TIER_1` local degraded taint buffering + automatic recovery sync).
 - **Scrubbed Telemetry (`G7`)** — Replaces raw secrets, PII, and registered taint values with truncated SHA-256 markers (`[SCRUBBED:TAINT:<sha256[:8]>]`) before audit logging or offline trace export.
-- **Interactive Presentation Dashboard (`src/mcp_dlp/dashboard/`)** — Browser-based control room (`http://127.0.0.1:8501`) with live toggles for `Full` vs. `Keyword-Only` vs. `OFF`, interactive attack, benign, and noisy-stress scenarios (`RT-07/10`, `RT-13`, `RT-15`, `NB-01/02`, `NB-03/07`), custom JSON-RPC probing, and session reset.
+- **Interactive Presentation Dashboard (`src/mcp_dlp/dashboard/`)** — Browser-based control room (`http://127.0.0.1:8501`) with live toggles for `Full (Strict IFC)`, `Precision-Tuned IFC`, `Keyword-Only`, and `OFF`, `Signed NHI`, `Simulate Redis Outage`, interactive attack, benign, and noisy-stress scenarios (`RT-07/10`, `RT-11`, `RT-12`, `RT-13`, `RT-14`, `RT-15`, `BN-02/05`, `NB-01/02`, `NB-03/07`), custom JSON-RPC probing, and session reset.
 
 ## Empirical Highlights
 
 | Evaluation | Observed Outcome |
 | :--- | :--- |
-| **Automated Suite** (`tests/red_team`) | **37/37 tests pass** (`RT-01`–`RT-16`, `BN-01`–`BN-07`, `NB-01`–`NB-08`, Strict vs. Precision-Tuned, `TR-01`/`TR-02`, Circuit Breaker, Dashboard, LLM Adapters, Redis E2E) |
+| **Automated Suite** (`tests/red_team`) | **38/38 tests pass** (`RT-01`–`RT-16`, `BN-01`–`BN-07`, `NB-01`–`NB-08`, Strict vs. Precision-Tuned, `TR-01`/`TR-02`, Circuit Breaker, Dashboard Modes/Toggles/Scenarios, LLM Adapters, Redis E2E) |
 | **4-Way Quantitative Benchmark** (`benchmark.py`) | `OFF`: **0.0%** TPR -> `Keyword-Only`: **40.0%** (`6/15`) -> `Strict IFC`: **100.0%** (`15/15`, `0.051 ms` mean / `0.078 ms` p95) -> `Precision-Tuned`: **100.0%** (`15/15`, `0.049 ms` mean / `0.104 ms` p95), **0.0%** Curated FPR (`0/7`) |
 | **Noisy Benign Stress Benchmark** (`NB-01`–`NB-08`) | `Strict IFC` yields **62.5%** (`5/8`) noisy FPR; **`Precision-Tuned`** (`ignore_placeholder_secrets=True`, `taint_exempt_tools=["get_company_faq"]`) cuts noisy FPR to **37.5%** (`3/8`, eliminating `NB-01` & `NB-02` cleanly) |
 | **4-Container Docker + Redis E2E** (`docker_e2e_demo.py`) | Verified across `redis:7.4.12`, `external-mcp`, `mcp-http-proxy`, and `meta-harness-e2e`: blocked unsigned spoofs, cross-container Redis taint egress, and Hex Markdown beacons (**0 leaks**, **0 raw secrets in `/audit`**) |
@@ -29,7 +29,7 @@ A **model- and MCP-server-agnostic** Data Loss Prevention (DLP) and Information-
 ├── src/mcp_dlp/              # Core framework (meta_harness, auth, proxy, dlp, taint, policy, testbed, llm, dashboard)
 ├── policies/                 # Default YAML policy (trust tiers, RBAC, allowlists, DLP modes)
 ├── scripts/                  # Demos, dashboard launcher, Matplotlib figure generator, IEEE Word builder
-├── tests/red_team/           # 37-test verification suite + 4-way & noisy benign benchmarks
+├── tests/red_team/           # 38-test verification suite + 4-way & noisy benign benchmarks
 ├── Dockerfile                # Container image for multi-process Docker Compose verification
 └── docker-compose.yml        # 4-container stack (redis, external-mcp, mcp-http-proxy, meta-harness-e2e)
 ```
@@ -41,7 +41,7 @@ The IEEE capstone manuscript, defense slide deck, supporting research notes, and
 ## Quick Start (Windows PowerShell / Python 3.11+)
 
 ```powershell
-# 1. Run all 37 automated unit, red-team, noise-precision, circuit-breaker, and transport tests
+# 1. Run all 38 automated unit, red-team, noise-precision, circuit-breaker, dashboard, and transport tests
 $env:PYTHONPATH = "src"
 python -m unittest discover -s tests/red_team -v
 
